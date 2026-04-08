@@ -1,0 +1,705 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>代购记账本</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#f8f7f4;--surface:#ffffff;--surface2:#f2f1ee;--border:#e5e3dd;
+  --text:#1a1a18;--text2:#6b6960;--text3:#9a9890;
+  --green:#1a7a52;--green-bg:#eaf4ee;
+  --red:#b83030;--red-bg:#fdf0f0;
+  --blue:#1a5fa8;--blue-bg:#eef4fd;
+  --amber:#8a5a0a;--amber-bg:#fdf5e6;
+  --purple:#5a3ab8;--purple-bg:#f3f0fd;
+  --radius:10px;--radius-sm:6px;
+  --shadow:0 1px 3px rgba(0,0,0,0.08);
+}
+@media(prefers-color-scheme:dark){
+  :root{
+    --bg:#18181a;--surface:#242428;--surface2:#2e2e32;--border:#3a3a40;
+    --text:#e8e6e0;--text2:#9a9890;--text3:#6b6960;
+    --green:#3db87a;--green-bg:#1a2e22;
+    --red:#e06060;--red-bg:#2e1a1a;
+    --blue:#5a9ae0;--blue-bg:#1a2540;
+    --amber:#d4a030;--amber-bg:#2e2210;
+    --purple:#9a7ae0;--purple-bg:#221a3a;
+  }
+}
+html,body{height:100%;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,'PingFang SC','Helvetica Neue',sans-serif;font-size:15px;line-height:1.5}
+.app{max-width:900px;margin:0 auto;padding:0 0 80px}
+/* Header */
+.top-bar{background:var(--surface);border-bottom:1px solid var(--border);padding:12px 16px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:100}
+.top-bar h1{font-size:17px;font-weight:600;letter-spacing:-.3px}
+.top-bar .sub{font-size:12px;color:var(--text2);margin-top:1px}
+.rate-chips{display:flex;gap:6px}
+.rate-chip{background:var(--surface2);border:1px solid var(--border);border-radius:20px;padding:4px 10px;font-size:11px;color:var(--text2);cursor:pointer;transition:all .15s}
+.rate-chip:hover{border-color:var(--text3)}
+/* Nav */
+.nav{display:flex;background:var(--surface);border-bottom:1px solid var(--border);overflow-x:auto;-webkit-overflow-scrolling:touch}
+.nav::-webkit-scrollbar{display:none}
+.nav-item{padding:12px 18px;font-size:13px;color:var(--text2);cursor:pointer;white-space:nowrap;border-bottom:2px solid transparent;transition:all .15s;flex-shrink:0}
+.nav-item.active{color:var(--text);border-bottom-color:var(--text);font-weight:500}
+/* Sections */
+.section{display:none;padding:16px}
+.section.active{display:block}
+/* Cards */
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:16px;margin-bottom:12px}
+.card-title{font-size:13px;font-weight:600;color:var(--text2);text-transform:uppercase;letter-spacing:.5px;margin-bottom:12px}
+/* Rate bar */
+.rate-bar{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:0}
+.rate-cell{background:var(--surface2);border-radius:var(--radius-sm);padding:10px}
+.rate-cell .curr{font-size:11px;color:var(--text3);margin-bottom:2px}
+.rate-cell .val{font-size:16px;font-weight:600}
+.rate-cell .note{font-size:10px;color:var(--text3);margin-top:1px}
+/* Input area */
+.input-hint{background:var(--amber-bg);border-radius:var(--radius-sm);padding:10px 12px;margin-bottom:10px;font-size:12px;color:var(--amber);line-height:1.6}
+.input-hint strong{font-weight:600}
+textarea{width:100%;padding:12px;font-size:14px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--surface2);color:var(--text);resize:none;font-family:inherit;line-height:1.7;min-height:110px;outline:none;transition:border .15s}
+textarea:focus{border-color:var(--text3)}
+.btn-row{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;align-items:center}
+.btn{padding:9px 18px;font-size:14px;border-radius:var(--radius-sm);cursor:pointer;font-family:inherit;font-weight:500;border:1px solid var(--border);background:var(--surface);color:var(--text);transition:all .15s;white-space:nowrap}
+.btn:hover{background:var(--surface2)}
+.btn:active{transform:scale(0.97)}
+.btn.primary{background:var(--text);color:var(--bg);border-color:var(--text)}
+.btn.primary:hover{opacity:.85}
+.btn.small{padding:5px 12px;font-size:12px}
+.btn.danger{color:var(--red);border-color:var(--red-bg)}
+.btn.danger:hover{background:var(--red-bg)}
+/* Loading */
+.spinner{display:inline-block;width:13px;height:13px;border:2px solid var(--border);border-top-color:var(--text);border-radius:50%;animation:spin .7s linear infinite;vertical-align:middle;margin-right:5px}
+@keyframes spin{to{transform:rotate(360deg)}}
+/* Parse result */
+.parse-box{background:var(--surface2);border-radius:var(--radius-sm);padding:12px;margin-top:10px;font-size:13px;color:var(--text2);line-height:1.7}
+/* Preview table */
+.preview-wrap{margin-top:12px}
+.preview-title{font-size:13px;font-weight:500;margin-bottom:8px;color:var(--text2)}
+.tbl-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;border-radius:var(--radius-sm);border:1px solid var(--border)}
+table{width:100%;border-collapse:collapse;font-size:13px;min-width:600px}
+th{padding:9px 10px;text-align:left;font-size:11px;font-weight:600;color:var(--text2);background:var(--surface2);border-bottom:1px solid var(--border);white-space:nowrap}
+td{padding:9px 10px;border-bottom:1px solid var(--border);vertical-align:middle}
+tr:last-child td{border-bottom:none}
+.method-badge{display:inline-block;padding:2px 8px;border-radius:20px;font-size:11px;font-weight:500;white-space:nowrap}
+.method-order{background:var(--purple-bg);color:var(--purple)}
+.method-fish{background:var(--green-bg);color:var(--green)}
+.method-wechat{background:var(--blue-bg);color:var(--blue)}
+.profit-pos{color:var(--green);font-weight:600}
+.profit-neg{color:var(--red);font-weight:600}
+/* Stats grid */
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-bottom:12px}
+@media(min-width:500px){.stats{grid-template-columns:repeat(4,1fr)}}
+.stat{background:var(--surface2);border-radius:var(--radius-sm);padding:12px}
+.stat .l{font-size:11px;color:var(--text3);margin-bottom:4px}
+.stat .v{font-size:20px;font-weight:600}
+.stat .v.green{color:var(--green)}
+/* Alert */
+.alert{padding:8px 12px;border-radius:var(--radius-sm);font-size:13px;margin-bottom:10px}
+.alert.ok{background:var(--green-bg);color:var(--green)}
+.alert.err{background:var(--red-bg);color:var(--red)}
+.alert.info{background:var(--blue-bg);color:var(--blue)}
+/* Del btn */
+.del-btn{padding:3px 8px;font-size:11px;border:1px solid var(--border);border-radius:4px;cursor:pointer;background:none;color:var(--text3);font-family:inherit}
+.del-btn:hover{background:var(--red-bg);color:var(--red);border-color:var(--red-bg)}
+/* Month select */
+.month-bar{display:flex;gap:8px;align-items:center;margin-bottom:12px;flex-wrap:wrap}
+select{padding:7px 10px;font-size:13px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--surface2);color:var(--text);font-family:inherit;outline:none}
+input[type=date],input[type=text],input[type=number]{padding:7px 10px;font-size:13px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--surface2);color:var(--text);font-family:inherit;outline:none;transition:border .15s}
+input:focus{border-color:var(--text3)}
+.empty{text-align:center;padding:2.5rem;color:var(--text3);font-size:13px}
+/* Customer list */
+.customer-list{display:flex;flex-direction:column;gap:6px}
+.customer-row{background:var(--surface2);border-radius:var(--radius-sm);padding:12px;cursor:pointer;border:1px solid transparent;transition:all .15s}
+.customer-row:hover{border-color:var(--border);background:var(--surface)}
+.customer-name{font-weight:600;font-size:14px;margin-bottom:3px}
+.customer-meta{font-size:12px;color:var(--text2)}
+/* Settings */
+.setting-row{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
+.field label{font-size:12px;color:var(--text2);display:block;margin-bottom:4px}
+.footer{text-align:center;font-size:11px;color:var(--text3);padding:16px;margin-top:8px}
+/* Modal */
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:200;display:flex;align-items:flex-end;justify-content:center}
+@media(min-width:600px){.modal-overlay{align-items:center}}
+.modal{background:var(--surface);border-radius:var(--radius) var(--radius) 0 0;padding:20px;width:100%;max-width:540px;max-height:85vh;overflow-y:auto}
+@media(min-width:600px){.modal{border-radius:var(--radius)}}
+.modal-title{font-size:16px;font-weight:600;margin-bottom:14px}
+.modal-close{float:right;cursor:pointer;font-size:20px;color:var(--text3);line-height:1;background:none;border:none;font-family:inherit}
+.badge{display:inline-block;padding:2px 7px;border-radius:20px;font-size:11px;margin-right:4px}
+</style>
+</head>
+<body>
+<div class="app">
+
+<div class="top-bar">
+  <div>
+    <div class="h1-wrap" style="display:flex;align-items:baseline;gap:8px">
+      <h1>代购记账本</h1>
+    </div>
+    <div class="sub" id="top-date"></div>
+  </div>
+  <div class="rate-chips">
+    <div class="rate-chip" onclick="goSettings()" id="chip-twd">TWD —</div>
+    <div class="rate-chip" onclick="goSettings()" id="chip-jpy">JPY —</div>
+    <div class="rate-chip" onclick="goSettings()" id="chip-hkd">HKD —</div>
+  </div>
+</div>
+
+<div class="nav">
+  <div class="nav-item active" onclick="switchTab('entry',this)">记录交易</div>
+  <div class="nav-item" onclick="switchTab('ledger',this)">今日账本</div>
+  <div class="nav-item" onclick="switchTab('monthly',this)">月度汇总</div>
+  <div class="nav-item" onclick="switchTab('customers',this)">客户查询</div>
+  <div class="nav-item" onclick="switchTab('settings',this)">汇率设置</div>
+</div>
+
+<!-- ======= 记录交易 ======= -->
+<div id="entry" class="section active">
+  <div class="card">
+    <div class="card-title">今日汇率（点击右上角刷新）</div>
+    <div class="rate-bar">
+      <div class="rate-cell"><div class="curr">台币 TWD</div><div class="val" id="r-twd">—</div><div class="note">× CNY</div></div>
+      <div class="rate-cell"><div class="curr">日元 JPY</div><div class="val" id="r-jpy">—</div><div class="note">× CNY</div></div>
+      <div class="rate-cell"><div class="curr">港币 HKD</div><div class="val" id="r-hkd">—</div><div class="note">× CNY</div></div>
+    </div>
+    <div style="margin-top:10px">
+      <div id="rate-alert"></div>
+      <button class="btn small" onclick="refreshRates()">刷新汇率</button>
+      <span style="font-size:11px;color:var(--text3);margin-left:8px">以实际信用卡结算为准，可在「汇率设置」手动修改</span>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">自然语言输入今日交易</div>
+    <div class="input-hint">
+      <strong>说明付款方式：</strong>「闲鱼下单」收0.6%手续费 · 「闲鱼转账」无手续费 · 「微信转账」无手续费<br>
+      <strong>示例：</strong>「闲鱼下单，客户小红，75台币的口红收她25元；微信转账，客户阿明，490日元护肤品收30元，80港币零食收45元」
+    </div>
+    <textarea id="tx-input" placeholder="在这里描述今天的交易，可以一次性说多笔..."></textarea>
+    <div class="btn-row">
+      <button class="btn primary" onclick="parseTx()">AI 解析 →</button>
+      <button class="btn" onclick="clearInput()">清空</button>
+      <span id="parse-status" style="font-size:12px;color:var(--text2)"></span>
+    </div>
+    <div id="parse-box" class="parse-box" style="display:none"></div>
+    <div id="preview-wrap" class="preview-wrap" style="display:none">
+      <div class="preview-title">解析结果 — 确认后点击入账：</div>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>客户</th><th>付款方式</th><th>原价</th><th>手续费</th><th>成本(CNY)</th><th>收款(CNY)</th><th>利润</th><th></th></tr></thead>
+          <tbody id="preview-body"></tbody>
+        </table>
+      </div>
+      <div class="btn-row" style="margin-top:12px">
+        <button class="btn primary" onclick="confirmAll()">全部入账 ✓</button>
+        <button class="btn" onclick="cancelPreview()">取消</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ======= 今日账本 ======= -->
+<div id="ledger" class="section">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:8px">
+    <div>
+      <div style="font-size:16px;font-weight:600" id="ledger-title">今日账本</div>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <input type="date" id="ledger-date" onchange="renderLedger()">
+      <button class="btn small" onclick="exportDayExcel()">导出 Excel</button>
+    </div>
+  </div>
+  <div class="stats" id="ledger-stats"></div>
+  <div class="card">
+    <div class="tbl-wrap">
+      <table>
+        <thead><tr><th>#</th><th>时间</th><th>客户</th><th>付款方式</th><th>原价</th><th>手续费</th><th>成本</th><th>收款</th><th>利润</th><th></th></tr></thead>
+        <tbody id="ledger-body"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- ======= 月度汇总 ======= -->
+<div id="monthly" class="section">
+  <div class="month-bar">
+    <select id="month-sel" onchange="renderMonthly()"></select>
+    <button class="btn small" onclick="exportMonthExcel()">导出月报</button>
+  </div>
+  <div class="stats" id="month-stats"></div>
+  <div class="card">
+    <div style="font-size:13px;font-weight:500;color:var(--text2);margin-bottom:10px">按日明细</div>
+    <div class="tbl-wrap">
+      <table>
+        <thead><tr><th>日期</th><th>笔数</th><th>总收款</th><th>总成本(含手续费)</th><th>总利润</th><th>利润率</th></tr></thead>
+        <tbody id="monthly-body"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- ======= 客户查询 ======= -->
+<div id="customers" class="section">
+  <div style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap;align-items:center">
+    <input type="text" id="cust-search" placeholder="搜索客户姓名..." style="flex:1;min-width:160px" oninput="renderCustomers()">
+    <button class="btn small" onclick="document.getElementById('cust-search').value='';renderCustomers()">全部</button>
+  </div>
+  <div id="customer-list"></div>
+</div>
+
+<!-- ======= 汇率设置 ======= -->
+<div id="settings" class="section">
+  <div class="card">
+    <div class="card-title">手动设置汇率</div>
+    <div class="setting-row">
+      <div class="field"><label>台币 TWD → CNY</label><input type="number" id="s-twd" step="0.0001" placeholder="0.2278"></div>
+      <div class="field"><label>日元 JPY → CNY</label><input type="number" id="s-jpy" step="0.0001" placeholder="0.04812"></div>
+      <div class="field"><label>港币 HKD → CNY</label><input type="number" id="s-hkd" step="0.0001" placeholder="0.9220"></div>
+    </div>
+    <div style="font-size:12px;color:var(--text2);margin-bottom:12px;line-height:1.6">
+      建议每天对照信用卡结算汇率手动更新。闲鱼下单手续费 <strong>0.6%</strong> 已自动计入成本，无需额外设置。
+    </div>
+    <button class="btn primary" onclick="saveRates()">保存汇率</button>
+  </div>
+  <div class="card">
+    <div class="card-title">数据管理</div>
+    <div style="font-size:13px;color:var(--text2);margin-bottom:12px;line-height:1.6">
+      数据保存在本地浏览器（localStorage）。清除浏览器缓存会丢失数据，请定期导出 Excel 备份。
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button class="btn danger" onclick="clearAllData()">清除所有数据</button>
+      <button class="btn small" onclick="exportAllExcel()">导出全部数据备份</button>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-title">使用说明</div>
+    <div style="font-size:13px;color:var(--text2);line-height:1.9">
+      <strong>付款方式说明：</strong><br>
+      · <span style="color:var(--purple)">■</span> 闲鱼下单 — 走闲鱼平台订单，收取 0.6% 手续费计入成本<br>
+      · <span style="color:var(--green)">■</span> 闲鱼转账 — 闲鱼站内直接转账，无手续费<br>
+      · <span style="color:var(--blue)">■</span> 微信转账 — 微信直接转账，无手续费<br><br>
+      <strong>AI 解析示例：</strong><br>
+      「闲鱼下单，客户小红，75台币口红收25元；微信转账，阿明，490日元面膜收30元」<br>
+      「客户小美，闲鱼转账，80港币零食45元；还有阿强微信给了150台币的东西收65元」
+    </div>
+  </div>
+</div>
+
+</div>
+
+<!-- 客户详情弹窗 -->
+<div id="modal" class="modal-overlay" style="display:none" onclick="closeModal(event)">
+  <div class="modal" onclick="event.stopPropagation()">
+    <button class="modal-close" onclick="closeModal()">×</button>
+    <div class="modal-title" id="modal-title">客户详情</div>
+    <div id="modal-body"></div>
+  </div>
+</div>
+
+<div class="footer">数据存储在本地浏览器 · AI 解析由 Claude 驱动 · 定期导出 Excel 备份</div>
+
+<script>
+// ===== 数据 =====
+const RATE_KEY='dg_rates_v2';
+const TX_KEY='dg_txs_v2';
+let rates={twd:0.2278,jpy:0.04812,hkd:0.9220};
+let txs=[];
+
+function loadData(){
+  try{const r=localStorage.getItem(RATE_KEY);if(r)rates=JSON.parse(r);}catch(e){}
+  try{const t=localStorage.getItem(TX_KEY);if(t)txs=JSON.parse(t);}catch(e){}
+}
+function saveData(){
+  try{
+    localStorage.setItem(RATE_KEY,JSON.stringify(rates));
+    localStorage.setItem(TX_KEY,JSON.stringify(txs));
+  }catch(e){alert('保存失败，浏览器存储空间可能已满');}
+}
+function clearAllData(){
+  if(!confirm('确认清除所有交易数据？此操作不可撤销！'))return;
+  txs=[];saveData();
+  renderLedger();renderMonthly();renderCustomers();
+  alert('数据已清除');
+}
+
+// ===== 导航 =====
+function switchTab(id,el){
+  document.querySelectorAll('.section').forEach(s=>s.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  if(el)el.classList.add('active');
+  if(id==='ledger')renderLedger();
+  if(id==='monthly'){buildMonthSel();renderMonthly();}
+  if(id==='customers')renderCustomers();
+}
+function goSettings(){switchTab('settings',document.querySelectorAll('.nav-item')[4]);}
+
+// ===== 汇率 =====
+function updateRateDisplay(){
+  document.getElementById('r-twd').textContent=rates.twd.toFixed(4);
+  document.getElementById('r-jpy').textContent=rates.jpy.toFixed(4);
+  document.getElementById('r-hkd').textContent=rates.hkd.toFixed(4);
+  document.getElementById('chip-twd').textContent='TWD '+rates.twd.toFixed(4);
+  document.getElementById('chip-jpy').textContent='JPY '+rates.jpy.toFixed(4);
+  document.getElementById('chip-hkd').textContent='HKD '+rates.hkd.toFixed(4);
+  document.getElementById('s-twd').value=rates.twd;
+  document.getElementById('s-jpy').value=rates.jpy;
+  document.getElementById('s-hkd').value=rates.hkd;
+}
+function saveRates(){
+  const t=parseFloat(document.getElementById('s-twd').value);
+  const j=parseFloat(document.getElementById('s-jpy').value);
+  const h=parseFloat(document.getElementById('s-hkd').value);
+  if(!t||!j||!h){alert('请填写完整汇率');return;}
+  rates={twd:t,jpy:j,hkd:h};saveData();updateRateDisplay();
+  showAlert('rate-alert','汇率已保存','ok');
+}
+async function refreshRates(){
+  showAlert('rate-alert','<span class="spinner"></span>正在获取参考汇率...','info');
+  try{
+    const res=await fetch('https://api.anthropic.com/v1/messages',{
+      method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({
+        model:'claude-sonnet-4-20250514',max_tokens:200,
+        system:'只输出JSON，格式：{"twd":数字,"jpy":数字,"hkd":数字}，代表1单位外币换算人民币CNY的当前市场参考汇率。不要任何其他文字。',
+        messages:[{role:'user',content:'台币TWD、日元JPY、港币HKD对人民币CNY的当前汇率，只返回JSON'}]
+      })
+    });
+    const d=await res.json();
+    const text=d.content[0].text.replace(/```json|```/g,'').trim();
+    const r=JSON.parse(text);
+    if(r.twd&&r.jpy&&r.hkd){
+      rates=r;saveData();updateRateDisplay();
+      showAlert('rate-alert','汇率已更新（AI参考值，请以实际信用卡结算为准）','ok');
+    }
+  }catch(e){
+    showAlert('rate-alert','自动获取失败，请在「汇率设置」手动输入','err');
+  }
+  setTimeout(()=>{const el=document.getElementById('rate-alert');if(el)el.innerHTML='';},5000);
+}
+function showAlert(id,msg,type){
+  const el=document.getElementById(id);
+  if(el)el.innerHTML=`<div class="alert ${type}">${msg}</div>`;
+}
+
+// ===== 解析交易 =====
+let pending=[];
+function clearInput(){
+  document.getElementById('tx-input').value='';
+  document.getElementById('parse-box').style.display='none';
+  document.getElementById('preview-wrap').style.display='none';
+  pending=[];
+}
+function cancelPreview(){document.getElementById('preview-wrap').style.display='none';pending=[];}
+
+async function parseTx(){
+  const text=document.getElementById('tx-input').value.trim();
+  if(!text){alert('请先输入交易描述');return;}
+  const pb=document.getElementById('parse-box');
+  const pw=document.getElementById('preview-wrap');
+  pb.style.display='block';pw.style.display='none';
+  pb.innerHTML='<span class="spinner"></span>AI 正在解析中...';
+
+  const sys=`你是代购记账助手，解析用户描述的交易记录，输出JSON数组。
+每条记录字段：
+- customer: 客户姓名或昵称（字符串，没提到则用"未知客户"）
+- method: 付款方式，只能是 "闲鱼下单" "闲鱼转账" "微信转账" 三者之一（没说明默认"微信转账"）
+- currency: 原价币种，"TWD"台币 "JPY"日元 "HKD"港币 "CNY"人民币
+- originalPrice: 原价金额（数字）
+- collected: 向客户收取的人民币金额（数字）
+- note: 商品简短备注，10字以内（没提到则留空字符串）
+只输出JSON数组，不要任何其他文字或markdown代码块。`;
+
+  try{
+    const res=await fetch('https://api.anthropic.com/v1/messages',{
+      method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({model:'claude-sonnet-4-20250514',max_tokens:1500,system:sys,
+        messages:[{role:'user',content:text}]})
+    });
+    const d=await res.json();
+    const raw=d.content[0].text.replace(/```json|```/g,'').trim();
+    pending=JSON.parse(raw);
+    pb.style.display='none';
+    renderPreview();
+  }catch(e){
+    pb.innerHTML=`<span style="color:var(--red)">解析失败，请重试。（${e.message}）</span>`;
+  }
+}
+
+function getCostInfo(method,currency,originalPrice){
+  const rateMap={TWD:rates.twd,JPY:rates.jpy,HKD:rates.hkd,CNY:1};
+  const baseConvert=originalPrice*(rateMap[currency]||1);
+  const feeRate=method==='闲鱼下单'?0.006:0;
+  // 手续费是按收款人民币算的，但收款金额在解析时还不知道，
+  // 所以我们记录手续费率，在confirmAll时计算
+  return {baseConvert,feeRate};
+}
+
+function renderPreview(){
+  const tbody=document.getElementById('preview-body');
+  tbody.innerHTML='';
+  pending.forEach((item,i)=>{
+    const {baseConvert,feeRate}=getCostInfo(item.method,item.currency,item.originalPrice);
+    const fee=item.collected*feeRate;
+    const totalCost=baseConvert+fee;
+    const profit=item.collected-totalCost;
+    const methodClass=item.method==='闲鱼下单'?'method-order':item.method==='闲鱼转账'?'method-fish':'method-wechat';
+    const tr=document.createElement('tr');
+    tr.innerHTML=`
+      <td style="font-weight:500">${item.customer||'未知'}</td>
+      <td><span class="method-badge ${methodClass}">${item.method}</span></td>
+      <td>${item.originalPrice} ${item.currency}${item.note?'<br><span style="font-size:11px;color:var(--text3)">'+item.note+'</span>':''}</td>
+      <td>${fee>0?'¥'+fee.toFixed(2):'—'}</td>
+      <td>¥${totalCost.toFixed(2)}</td>
+      <td>¥${item.collected.toFixed(2)}</td>
+      <td class="${profit>=0?'profit-pos':'profit-neg'}">¥${profit.toFixed(2)}</td>
+      <td><button class="del-btn" onclick="removePending(${i})">移除</button></td>`;
+    tbody.appendChild(tr);
+  });
+  document.getElementById('preview-wrap').style.display='block';
+}
+
+function removePending(i){pending.splice(i,1);if(pending.length)renderPreview();else cancelPreview();}
+
+function confirmAll(){
+  if(!pending.length)return;
+  const now=new Date();
+  const today=now.toISOString().slice(0,10);
+  const time=now.toTimeString().slice(0,5);
+  pending.forEach(item=>{
+    const rateMap={TWD:rates.twd,JPY:rates.jpy,HKD:rates.hkd,CNY:1};
+    const baseConvert=item.originalPrice*(rateMap[item.currency]||1);
+    const feeRate=item.method==='闲鱼下单'?0.006:0;
+    const fee=parseFloat((item.collected*feeRate).toFixed(4));
+    const costCNY=parseFloat((baseConvert+fee).toFixed(4));
+    const profit=parseFloat((item.collected-costCNY).toFixed(4));
+    txs.push({
+      id:Date.now()+Math.random(),
+      date:today,time,
+      customer:item.customer||'未知客户',
+      method:item.method,
+      currency:item.currency,
+      originalPrice:item.originalPrice,
+      note:item.note||'',
+      feeRate,fee,
+      costCNY,
+      collected:item.collected,
+      profit,
+      rates:{twd:rates.twd,jpy:rates.jpy,hkd:rates.hkd}
+    });
+  });
+  saveData();
+  const n=pending.length;
+  pending=[];
+  document.getElementById('preview-wrap').style.display='none';
+  document.getElementById('parse-box').style.display='none';
+  document.getElementById('tx-input').value='';
+  alert(`✓ 已入账 ${n} 笔交易`);
+  renderLedger();
+}
+
+// ===== 账本 =====
+function todayStr(){return new Date().toISOString().slice(0,10);}
+
+function renderLedger(){
+  const dateEl=document.getElementById('ledger-date');
+  if(!dateEl.value)dateEl.value=todayStr();
+  const d=dateEl.value;
+  const isToday=d===todayStr();
+  document.getElementById('ledger-title').textContent=isToday?'今日账本':d+' 账本';
+  const list=txs.filter(t=>t.date===d);
+  renderStats('ledger-stats',list);
+  const tbody=document.getElementById('ledger-body');
+  if(!list.length){tbody.innerHTML='<tr><td colspan="10" class="empty">暂无交易记录</td></tr>';return;}
+  tbody.innerHTML='';
+  list.forEach((t,i)=>{
+    const methodClass=t.method==='闲鱼下单'?'method-order':t.method==='闲鱼转账'?'method-fish':'method-wechat';
+    const tr=document.createElement('tr');
+    tr.innerHTML=`
+      <td style="color:var(--text3)">${i+1}</td>
+      <td>${t.time}</td>
+      <td style="font-weight:500">${t.customer}</td>
+      <td><span class="method-badge ${methodClass}">${t.method}</span></td>
+      <td>${t.originalPrice} ${t.currency}${t.note?'<br><span style="font-size:10px;color:var(--text3)">'+t.note+'</span>':''}</td>
+      <td>${t.fee>0?'¥'+t.fee.toFixed(2):'—'}</td>
+      <td>¥${t.costCNY.toFixed(2)}</td>
+      <td>¥${t.collected.toFixed(2)}</td>
+      <td class="${t.profit>=0?'profit-pos':'profit-neg'}">¥${t.profit.toFixed(2)}</td>
+      <td><button class="del-btn" onclick="deleteTx('${t.id}')">删除</button></td>`;
+    tbody.appendChild(tr);
+  });
+}
+
+function deleteTx(id){
+  if(!confirm('确认删除这笔记录？'))return;
+  txs=txs.filter(t=>String(t.id)!==String(id));
+  saveData();renderLedger();renderMonthly();renderCustomers();
+}
+
+function renderStats(elId,list){
+  const totalIn=list.reduce((s,t)=>s+t.collected,0);
+  const totalCost=list.reduce((s,t)=>s+t.costCNY,0);
+  const totalP=list.reduce((s,t)=>s+t.profit,0);
+  const margin=totalIn>0?(totalP/totalIn*100):0;
+  document.getElementById(elId).innerHTML=`
+    <div class="stat"><div class="l">交易笔数</div><div class="v">${list.length}</div></div>
+    <div class="stat"><div class="l">总收款</div><div class="v">¥${totalIn.toFixed(2)}</div></div>
+    <div class="stat"><div class="l">总成本(含手续费)</div><div class="v">¥${totalCost.toFixed(2)}</div></div>
+    <div class="stat"><div class="l">净利润</div><div class="v green">¥${totalP.toFixed(2)} <span style="font-size:12px;font-weight:400;color:var(--text3)">${margin.toFixed(1)}%</span></div></div>`;
+}
+
+// ===== 月度 =====
+function buildMonthSel(){
+  const sel=document.getElementById('month-sel');
+  const months=[...new Set(txs.map(t=>t.date.slice(0,7)))].sort().reverse();
+  const cur=sel.value;
+  sel.innerHTML=months.length?months.map(m=>`<option value="${m}">${m}</option>`).join(''):'<option value="">暂无数据</option>';
+  if(cur&&months.includes(cur))sel.value=cur;
+}
+function renderMonthly(){
+  buildMonthSel();
+  const m=document.getElementById('month-sel').value;
+  if(!m){document.getElementById('month-stats').innerHTML='';document.getElementById('monthly-body').innerHTML='<tr><td colspan="6" class="empty">暂无数据</td></tr>';return;}
+  const mList=txs.filter(t=>t.date.startsWith(m));
+  renderStats('month-stats',mList);
+  const days=[...new Set(mList.map(t=>t.date))].sort();
+  const tbody=document.getElementById('monthly-body');
+  tbody.innerHTML='';
+  days.forEach(day=>{
+    const dList=mList.filter(t=>t.date===day);
+    const dIn=dList.reduce((s,t)=>s+t.collected,0);
+    const dCost=dList.reduce((s,t)=>s+t.costCNY,0);
+    const dP=dList.reduce((s,t)=>s+t.profit,0);
+    const dMargin=dIn>0?(dP/dIn*100):0;
+    const tr=document.createElement('tr');
+    tr.innerHTML=`<td>${day}</td><td>${dList.length}</td>
+      <td>¥${dIn.toFixed(2)}</td><td>¥${dCost.toFixed(2)}</td>
+      <td class="${dP>=0?'profit-pos':'profit-neg'}">¥${dP.toFixed(2)}</td>
+      <td>${dMargin.toFixed(1)}%</td>`;
+    tbody.appendChild(tr);
+  });
+}
+
+// ===== 客户 =====
+function renderCustomers(){
+  const q=(document.getElementById('cust-search').value||'').trim().toLowerCase();
+  const custMap={};
+  txs.forEach(t=>{
+    const name=t.customer||'未知客户';
+    if(!custMap[name])custMap[name]={name,count:0,totalIn:0,totalP:0,lastDate:''};
+    custMap[name].count++;
+    custMap[name].totalIn+=t.collected;
+    custMap[name].totalP+=t.profit;
+    if(t.date>custMap[name].lastDate)custMap[name].lastDate=t.date;
+  });
+  let list=Object.values(custMap).sort((a,b)=>b.lastDate.localeCompare(a.lastDate));
+  if(q)list=list.filter(c=>c.name.toLowerCase().includes(q));
+  const el=document.getElementById('customer-list');
+  if(!list.length){el.innerHTML='<div class="empty">暂无客户记录</div>';return;}
+  el.innerHTML='<div class="customer-list">'+list.map(c=>`
+    <div class="customer-row" onclick="showCustomer('${encodeURIComponent(c.name)}')">
+      <div class="customer-name">${c.name}</div>
+      <div class="customer-meta">共 ${c.count} 笔 · 累计收款 ¥${c.totalIn.toFixed(2)} · 利润 ¥${c.totalP.toFixed(2)} · 最近 ${c.lastDate}</div>
+    </div>`).join('')+'</div>';
+}
+
+function showCustomer(encodedName){
+  const name=decodeURIComponent(encodedName);
+  const cList=txs.filter(t=>t.customer===name).sort((a,b)=>b.date.localeCompare(a.date)||b.time.localeCompare(a.time));
+  const totalIn=cList.reduce((s,t)=>s+t.collected,0);
+  const totalCost=cList.reduce((s,t)=>s+t.costCNY,0);
+  const totalP=cList.reduce((s,t)=>s+t.profit,0);
+  document.getElementById('modal-title').textContent='客户：'+name;
+  document.getElementById('modal-body').innerHTML=`
+    <div class="stats" style="grid-template-columns:repeat(2,1fr);margin-bottom:14px">
+      <div class="stat"><div class="l">交易笔数</div><div class="v">${cList.length}</div></div>
+      <div class="stat"><div class="l">累计收款</div><div class="v">¥${totalIn.toFixed(2)}</div></div>
+      <div class="stat"><div class="l">累计成本</div><div class="v">¥${totalCost.toFixed(2)}</div></div>
+      <div class="stat"><div class="l">累计利润</div><div class="v green">¥${totalP.toFixed(2)}</div></div>
+    </div>
+    <div class="tbl-wrap">
+      <table>
+        <thead><tr><th>日期</th><th>付款方式</th><th>原价</th><th>成本</th><th>收款</th><th>利润</th></tr></thead>
+        <tbody>${cList.map(t=>{
+          const mc=t.method==='闲鱼下单'?'method-order':t.method==='闲鱼转账'?'method-fish':'method-wechat';
+          return `<tr>
+            <td>${t.date} ${t.time}</td>
+            <td><span class="method-badge ${mc}">${t.method}</span></td>
+            <td>${t.originalPrice} ${t.currency}${t.note?' · '+t.note:''}</td>
+            <td>¥${t.costCNY.toFixed(2)}</td>
+            <td>¥${t.collected.toFixed(2)}</td>
+            <td class="${t.profit>=0?'profit-pos':'profit-neg'}">¥${t.profit.toFixed(2)}</td>
+          </tr>`;
+        }).join('')}</tbody>
+      </table>
+    </div>`;
+  document.getElementById('modal').style.display='flex';
+}
+function closeModal(e){
+  if(!e||e.target===document.getElementById('modal'))document.getElementById('modal').style.display='none';
+}
+
+// ===== 导出 Excel =====
+function txToRow(t,i){
+  return [i+1,t.date,t.time,t.customer,t.method,t.currency,t.originalPrice,t.note,t.fee>0?t.fee:0,t.costCNY,t.collected,t.profit];
+}
+const excelHeader=['序号','日期','时间','客户','付款方式','原价币种','原价金额','商品备注','手续费(CNY)','成本(CNY)','收款(CNY)','利润(CNY)'];
+const colWidths=[{wch:5},{wch:12},{wch:7},{wch:10},{wch:10},{wch:8},{wch:8},{wch:14},{wch:10},{wch:10},{wch:10},{wch:10}];
+
+function exportDayExcel(){
+  const d=document.getElementById('ledger-date').value||todayStr();
+  const list=txs.filter(t=>t.date===d);
+  if(!list.length){alert('当日无交易记录');return;}
+  const data=[excelHeader,...list.map(txToRow)];
+  const totalIn=list.reduce((s,t)=>s+t.collected,0);
+  const totalCost=list.reduce((s,t)=>s+t.costCNY,0);
+  const totalP=list.reduce((s,t)=>s+t.profit,0);
+  data.push(['','','','','','','','合计','',totalCost.toFixed(2),totalIn.toFixed(2),totalP.toFixed(2)]);
+  const wb=XLSX.utils.book_new();
+  const ws=XLSX.utils.aoa_to_sheet(data);
+  ws['!cols']=colWidths;
+  XLSX.utils.book_append_sheet(wb,ws,d+'流水');
+  XLSX.writeFile(wb,`代购账本_${d}.xlsx`);
+}
+
+function exportMonthExcel(){
+  const m=document.getElementById('month-sel').value;
+  if(!m){alert('请先选择月份');return;}
+  const list=txs.filter(t=>t.date.startsWith(m));
+  if(!list.length){alert('该月无记录');return;}
+  const wb=XLSX.utils.book_new();
+  const detailData=[excelHeader,...list.map(txToRow)];
+  const ws1=XLSX.utils.aoa_to_sheet(detailData);ws1['!cols']=colWidths;
+  XLSX.utils.book_append_sheet(wb,ws1,'明细');
+  const days=[...new Set(list.map(t=>t.date))].sort();
+  const sumData=[['日期','笔数','总收款','总成本(含手续费)','净利润','利润率'],...days.map(day=>{
+    const d=list.filter(t=>t.date===day);
+    const dIn=d.reduce((s,t)=>s+t.collected,0);
+    const dCost=d.reduce((s,t)=>s+t.costCNY,0);
+    const dP=d.reduce((s,t)=>s+t.profit,0);
+    return [day,d.length,dIn.toFixed(2),dCost.toFixed(2),dP.toFixed(2),(dIn>0?dP/dIn*100:0).toFixed(1)+'%'];
+  })];
+  const ws2=XLSX.utils.aoa_to_sheet(sumData);
+  XLSX.utils.book_append_sheet(wb,ws2,'日汇总');
+  XLSX.writeFile(wb,`代购月报_${m}.xlsx`);
+}
+
+function exportAllExcel(){
+  if(!txs.length){alert('暂无数据');return;}
+  const wb=XLSX.utils.book_new();
+  const data=[excelHeader,...txs.sort((a,b)=>a.date.localeCompare(b.date)).map(txToRow)];
+  const ws=XLSX.utils.aoa_to_sheet(data);ws['!cols']=colWidths;
+  XLSX.utils.book_append_sheet(wb,ws,'全部数据');
+  XLSX.writeFile(wb,`代购全部数据_备份.xlsx`);
+}
+
+// ===== 初始化 =====
+loadData();updateRateDisplay();
+document.getElementById('ledger-date').value=todayStr();
+document.getElementById('top-date').textContent=new Date().toLocaleDateString('zh-CN',{year:'numeric',month:'long',day:'numeric',weekday:'long'});
+buildMonthSel();
+refreshRates();
+</script>
+</body>
+</html>
